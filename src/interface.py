@@ -2,6 +2,8 @@ from calibre.gui2.actions import InterfaceAction
 #from calibre_plugins.cover_backup.ui.backup import ui_backup
 #from calibre_plugins.cover_backup.ui.backup import execute_session as exc_backup_session
 import calibre_plugins.cover_backup.backup.interface as action_backup
+import calibre_plugins.cover_backup.restore.interface as action_restore
+from calibre_plugins.cover_backup.restore.resolver import RestorePromptHandler
 from calibre_plugins.cover_backup.ui import QBookBase
 from calibre_plugins.cover_backup.backup.resolver import DummyPrompt,DummyHandler,BackupPromptHandler
 from calibre_plugins.cover_backup.base.book import BookClassFactory
@@ -44,6 +46,7 @@ class CoverBackupPlugin(InterfaceAction):
         # Connect configure action to configure()
     def shutting_down(self):
         self.guiAboutToQuit.emit()
+
     def __job_finished(self,j,ids,prev):
         print(f'Finished restoring {ids}')
         current = self.gui.library_view.currentIndex()
@@ -65,7 +68,7 @@ class CoverBackupPlugin(InterfaceAction):
             #[ids,BookClassFactory(QBookBase,db,self.backup_path),[BackupResolution(Resolution.Scope.All,BackupStatus.Skip)]],
             [ids,BookClassFactory(QBookBase,db,self.backup_path),[]],
             dict(), lambda j:j) # Create job object
-        ph = BackupPromptHandler(job)
+        ph = BackupPromptHandler(job,self.gui)
         self.gui.job_manager.run_threaded_job(job) # Start job
 
     def db_session_destroyed(self):
@@ -73,13 +76,14 @@ class CoverBackupPlugin(InterfaceAction):
 
     def start_restore(self):
         ids = self.gui.library_view.get_selected_ids()
-        api = self.gui.current_db.new_api
-        session = restore_noninteractive(db=api,ids=ids,ow_mode=False,backup_path=self.backup_path) 
-        self.guiAboutToQuit.connect(session.aborted)
-        job = ThreadedJob('cover_backup','Back up the covers of the selected books.',
-            suppress(restore_noninteractive.process),
-            [session],
-            dict(), lambda j,prev=self.gui.library_view.currentIndex():self.__job_finished(j,ids,prev)) # Create job object
+        db = self.gui.current_db.new_api
+        #session = restore_noninteractive(db=api,ids=ids,ow_mode=False,backup_path=self.backup_path) 
+        #self.guiAboutToQuit.connect(session.aborted)
+        job = ThreadedJob('cover_backup','Restore the covers of the selected books.',
+            suppress(action_restore.execute_session),
+            [ids,BookClassFactory(QBookBase,db,self.backup_path),[]],
+            dict(), lambda j:j) #lambda j,prev=self.gui.library_view.currentIndex():self.__job_finished(j,ids,prev)) # Create job object
+        ph = RestorePromptHandler(job,self.gui)
         self.gui.job_manager.run_threaded_job(job) # Start job
 
     def apply_settings(self):

@@ -19,7 +19,7 @@ class UnprocessedBase(RestoreResult, status=RestoreStatus.Initial):
         super().__init__(book,changed)
 
 class ProcessedBase(UnprocessedBase, status=RestoreStatus.Pending):
-    def __init__(self,book,changed=True):
+    def __init__(self,book,changed=True,**kwargs):
         super().__init__(book,changed)
         self.existing = set(book.ext_paths)
     @property
@@ -35,6 +35,9 @@ class ProcessedBase(UnprocessedBase, status=RestoreStatus.Pending):
     def _make_suffix_lines(self, prefix='  Kept ', src=None):
         if src is None: src = self.existing
         return list([f"{prefix}'{p}'" for p in src])
+    @override
+    def summarize_brief(self):
+        return self.header
     
     @override
     def summarize_full(self):

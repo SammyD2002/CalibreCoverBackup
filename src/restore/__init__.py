@@ -79,7 +79,7 @@ class session_restore(session_base):
         if t.status == RestoreStatus.Restore:
             t.r_path = t.book.restore_cover()
             self.restored.append(t)
-        else: self.skipped.append(t)
+        elif t.status == RestoreStatus.Skip: self.skipped.append(t)
         return t
     @override 
     def do_book(self,book_id):
@@ -89,8 +89,9 @@ class session_restore(session_base):
         return self._process_task(t)
     @override
     def summarize_results(self):
-        print(f'SKIPPED:{("\n\t" + "\n\t".join([r.result_summary.summarize_brief() for r in self.skipped])) if len(self.skipped) > 0 else " NONE!"}')
-        print(f'RESTORED:{("\n\t" + "\n\t".join([r.result_summary.summarize_brief() for r in self.restored])) if len(self.restored) > 0 else " NONE!"}')
+        return len(self.skipped) + len(self.restored),\
+        [f'SKIPPED:{("\n\t" + "\n\t".join([r.result_summary.summarize_brief() for r in self.skipped])) if len(self.skipped) > 0 else " NONE!"}',
+        f'RESTORED:{("\n\t" + "\n\t".join([r.result_summary.summarize_brief() for r in self.restored])) if len(self.restored) > 0 else " NONE!"}']
 
 '''
 @dataclass

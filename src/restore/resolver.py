@@ -3,9 +3,9 @@ from ..base import RestoreStatus,Resolution
 from ..base.prompt_handler import prompt_handler
 from ..ui import AccentPushButton,AccentCustomPushButton,ActionButtonMixin
 from . import RestoreResolution
-from qt.core import (QButtonGroup,QCheckBox,QVBoxLayout,QPushButton,Qt,QPalette,QColor)
+from qt.core import (QButtonGroup,QCheckBox,QVBoxLayout,QPushButton,Qt,QPalette,QColor,QDialog)
 from typing import override
-class RestorePrompt(prompt_handler):
+class RestorePromptHandler(prompt_handler):
     @override
     def _startPrompt(self,book):
         return RestoreDialog(book,book.book_id != self.last_id,self.parent())
@@ -55,7 +55,7 @@ class RestoreDialog(CoverSelectDialog):
         self.skip.setChecked(True) # Ensure skip is checked by default
         self.choose = RestoreSelectButton('Manually select a backup to restore.')
         self.choose.setCheckable(True)
-        self.choices.addButton(self.choose)
+        self.choices.addButton(self.choose,RestoreStatus.Restore)
         return self.choose
     @override
     def __init_list__(self):
@@ -75,5 +75,8 @@ class RestoreDialog(CoverSelectDialog):
         self.choose.toggled.connect(self.preview.setEnabled)
         return self.choose
     def make_resolution(self):
-        if self.choices.checkedId() is not -1: return self.choices.checkedButton().make_resolution()
+        #if self.choices.checkedId() is not -1: return self.choices.checkedButton().make_resolution()
+        if self.result() == QDialog.DialogCode.Rejected: return RestoreResolution(Resolution.Scope.All,RestoreStatus.Abort,book=self.book.book_id)
+        elif (action := self.choices.checkedId()) == -1: return None
+        else: return self.choices.checkedButton().make_resolution()
         

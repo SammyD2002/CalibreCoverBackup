@@ -4,7 +4,6 @@ from calibre_plugins.cover_backup.backup import BackupResolution,BackupResult,se
 from typing import override
 from qt.core import (Qt,QObject,pyqtSignal,QEventLoop)
 from dataclasses import dataclass,field
-from collections import deque
 
 @dataclass
 class BackupResolutionRequest:
@@ -22,10 +21,10 @@ class QBackupTask(BackupTask,QObject):
 
 class ui_backup(session_backup,qsession_base):
     #initialized: bool = False
+    '''
     def __init__(self,*args,**kwargs):
         #if len(args) == 1: args.insert(0,[])
         session_backup.__init__(self,*args,**kwargs)
-        '''
         self.base_log = self.log
         self.log = LogPrefixWrapper(self.log,'WORKER: ',base_interval=ph.log._interval)
         QObject.__init__(self,parent)
@@ -34,9 +33,7 @@ class ui_backup(session_backup,qsession_base):
         self.task_queue = deque()
         # Used to store task where user aborted via dialog, and allows us to know when to QUIT.
         self.last_id = self.abortedAt = None
-        '''
-
-    
+    '''
     @override
     def do_book(self,book_id=None):
         last_book = None
@@ -60,12 +57,13 @@ class ui_backup(session_backup,qsession_base):
                 if len(self.task_queue) > 0: continue
             break
         if last_book == self.last_id or self.abortedAt is not None or self.abort.isSet(): self.processingComplete.emit()
+    
     @override
     def summarize_exit(self,count):
         total,ast = super().summarize_exit(count)
         # Add appropriate header.
         match(ast):
-            case 2: return f'Aborted via backup conflict dialog ({count}/{total} Title(s) Processed)',total,ast
+            case 2: return f'{self.abortedAt.result_summary.summarize_full()} via backup conflict dialog ({count}/{total} Title(s) Processed)',total,ast
             case 1: return f'Aborted via job manager ({count}/{total} Title(s) Processed)',total,ast # No + 1, as the task should be re-enqueued if abort is set
             case 0: return f'{total} Title(s) Processed',total,ast
 
