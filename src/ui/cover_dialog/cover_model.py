@@ -1,5 +1,5 @@
 from qt.core import (QStyleOptionViewItem,QStyledItemDelegate,QStyle,QStyleOptionButton,Qt,QVariant,QIcon,QLoggingCategory,
-                     QStandardItem,QStandardItemModel,QPixmap,QIdentityProxyModel,QModelIndex,QAbstractItemModel,QMessageLogger)
+                     QStandardItem,QStandardItemModel,QPixmap,QIdentityProxyModel,QModelIndex,QPersistentModelIndex,QAbstractItemModel,QMessageLogger)
 from enum import IntEnum
 from os import path
 from typing import override
@@ -47,6 +47,20 @@ class BookCoverItemModel(QStandardItemModel):
             src.setData(*args,icn,Qt.ItemDataRole.DecorationRole)
         else: s = src.data(*args,CoverDataRole.SizeRole)
         return s,icn
+
+class NoCheckProxyModel(QIdentityProxyModel):
+    '''
+    Model that blocks access to item check states.
+    '''
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.selected = QPersistentModelIndex()
+    @override
+    def data(self,index,role=Qt.ItemDataRole.UserRole+1):
+        return None if role == Qt.ItemDataRole.CheckStateRole else super().data(index,role)
+    @override
+    def setData(self,index,value,role=Qt.ItemDataRole.UserRole+1):
+        if role != Qt.ItemDataRole.CheckStateRole: super().setData(index,value,role)
 
 class CheckProxyModel(QIdentityProxyModel):
     '''
@@ -105,10 +119,10 @@ class BookCoverItem(QStandardItem):
     def __init__(self,cv_path=None):
         QStandardItem.__init__(self)
         #print(f"Making book cover from {type(cv_path)}")
-        self.setCheckable(True)
         self.setEditable(False)
-        self.setData(Qt.CheckState.Unchecked,Qt.ItemDataRole.CheckStateRole) 
         self.setData(ic := QIcon(), Qt.ItemDataRole.DecorationRole)
+        self.setCheckable(False)
+        self.setData(None,Qt.ItemDataRole.CheckStateRole)
         if cv_path is not None:
             if isinstance(cv_path,QPixmap):
                 #print(f"Adding pixmap...")
@@ -145,4 +159,8 @@ class BookCoverItem(QStandardItem):
     def type(self):
         return QStandardItem.ItemType.UserType + 1
 
-
+class CheckableBookCoverItem(BookCoverItem):
+    def __init__(self,cv_path=None):
+        super().__init__(cv_path)
+        self.setCheckable(True)
+        self.setData(Qt.CheckState.Unchecked,Qt.ItemDataRole.CheckStateRole) 

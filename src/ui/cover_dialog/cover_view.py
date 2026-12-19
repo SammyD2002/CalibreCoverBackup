@@ -10,14 +10,15 @@ from os import path,PathLike
 class CoverListView(QTreeView):
     coverChanged = pyqtSignal(QSize,QPixmap)
     rootCoverChanged = pyqtSignal(QSize,QPixmap)
-    def __init__(self,pw,parent=None):
+    def __init__(self,parent=None):
         QTreeView.__init__(self,parent)
         '''
         New behavoir: Select on double-click or checkbox pressed, preview on selectionChanged.
         '''
-        self.preview_widget = pw
+        #self.preview_widget = pw
         self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
         self.setRootIsDecorated(False)
+    def enableUserCheck(self):
         self.doubleClicked.connect(self.toggleIndex)
     def __index_issue(self,index):
         # Returns int depending on the issue at hand.
@@ -55,16 +56,6 @@ class CoverListView(QTreeView):
         model.clear()
         model.deleteLater()    
 
-    def selectedPaths(self):
-        r = self.model().sourceModel().item(0)
-        paths = []
-        if r.hasChildren():
-            #print(f'root has {r.rowCount()} Children')
-            for ci in range(r.rowCount()):
-                c = r.child(ci)
-                if c is not None and Qt.CheckState(c.checkState()) == Qt.CheckState.Checked:
-                    paths.append(c.cover_path)
-        return paths
  
     @override
     def currentChanged(self, current, previous):

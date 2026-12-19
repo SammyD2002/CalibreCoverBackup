@@ -6,7 +6,8 @@ from sys import argv
 from os import path
 from calibre_plugins.cover_backup.ui import QBookBase,BookClassFactory
 from calibre_plugins.cover_backup.ui.cover_dialog import CoverSelectDialog
-from calibre_plugins.cover_backup.ui.backup_resolver import MultiBackupDialog
+from calibre_plugins.cover_backup.backup.resolver import MultiBackupDialog
+from calibre_plugins.cover_backup.restore.resolver import RestoreDialog
 import glob
 app = QApplication(argv)
 '''
@@ -45,15 +46,19 @@ class Tester(QObject):
         self.d = MultiBackupDialog(self.books.pop(),len(self.books) > 0,self.parent())
         self.d.finished.connect(self.finishDialog)
         self.d.open()
-        
+    def doRestore(self,book):
+        self.d = RestoreDialog(book,len(self.books) > 0,self.parent())
+        self.d.finished.connect(self.finishDialog)
+        self.d.open()
     def finishDialog(self,result):
         print('Dialog result code:',result)
         tmp = self.d
         self.d = None
         rs = tmp.make_resolution()
         print('RESOLUTION:',rs)
+        if isinstance(tmp,MultiBackupDialog): self.doRestore(tmp.book)
+        else: self.doDialog()
         tmp.deleteLater()
-        self.doDialog()
 
 window = QMainWindow()
 window.show()

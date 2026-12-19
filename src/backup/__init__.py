@@ -37,33 +37,11 @@ class BackupResolution(Resolution):
                 task.rm_paths.sort()
             return True
         return False
-'''
-@dataclass
+
 class session_backup(session_base):
-	@override
-	def check_conflict(self, book, *, abort=None,log=None,notifications=None):
-		#Gets conflicting paths, then returns according to ow_mode.
-		cfl,paths = super().check_conflict(book)
-		if cfl:
-			msg = f'\t\tExisting backup(s) found at {paths} '
-			if self.ow_mode: msg += 'WILL be replaced.'
-			else: msg += 'will NOT be replaced.'
-			log.info(msg)
-		else: log.info(f'\t\tNo existing backup(s) were found.')
-		return (self.ow_mode or not cfl),[p for p in paths if path.abspath(p) != book.backup_path]
-'''
-class session_backup(session_base):
-    def __init__(self,ow_modes,*args,**kwargs):
+    def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
-        '''
-        self.ow_global = []
-        self.ow_single = []
-        for ow in ow_modes:
-            if ow.isGlobal(): self.ow_global.append(ow)
-            else: self.ow_single.append(ow)
-        '''
-        self.ow_modes = ow_modes
-        print(f'Starting session with overwrite mode "{ow_modes}"...')
+        print(f'Starting session with overwrite mode "{self.resolutions}"...')
         self.written = []
         self.skipped = []
         self.overwritten = []
@@ -77,7 +55,7 @@ class session_backup(session_base):
             #marr = [(OverwriteMode.Scope.Multi if len(t.book.ext_paths) > 1 else OverwriteMode.Scope.Single),OverwriteMode.Scope.All]
             #print(f'Detected Scope: {marr[0]}')
             #mode = OverwriteMode.Scope.Multi if len(t.book.ext_paths) > 1 else OverwriteMode.Scope.Single
-            for m in self.ow_modes:
+            for m in self.resolutions:
                 if m.checkMatch(t): break
                 '''
                 if m.scope == mode or m.scope == OverwriteMode.Scope.All:
@@ -113,7 +91,6 @@ class session_backup(session_base):
             self.overwritten.append(t)
         #print(t.result_summary.summarize_full())
         return t
-
     @override
     def do_book(self,book_id):
         '''
@@ -126,6 +103,7 @@ class session_backup(session_base):
         self._find_resolution(t)
         return self._process_task(t)
         #print(t)
+
     @override
     def summarize_results(self):
         return len(self.skipped) + len(self.written) + len(self.overwritten), [f'SKIPPED:{("\n\t" + "\n\t".join([r.result_summary.summarize_brief() for r in self.skipped])) if len(self.skipped) > 0 else " NONE!"}',

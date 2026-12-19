@@ -81,19 +81,19 @@ class WorkerMixin:
         self.abort = abort
         self.log = log
         self.notifications = notifications
-
+    
     def summarize_results(self):
         '''
         Returns string containing result summary.
         Implement in subclass
         '''
         raise NotImplementedError()
+
     def do_book(self,book_id):
         '''
-        Process book <book_id>. Implement in subclass
+        Process book <book_id>. Must be implemented in subclass.
         '''
         raise NotImplementedError()
-
 
 
 '''
@@ -126,9 +126,42 @@ def wrap_log(fn):
 	return wrapper
 
 class session_base(WorkerMixin):
+    def __init__(self,*args,**kwargs):
+        if len(args) > 0 and isinstance(args[0],list):
+            WorkerMixin.__init__(self,*args[1:],**kwargs)
+            self.resolutions = args[0]
+        else:
+            WorkerMixin.__init__(self,*args,**kwargs)
+            self.resolutions = []
     @override
     def do_book(self,book_id):
+        '''
+        Default implementation that just constructs the book instance.
+        Session classes should override with structure suggested in functions below.
+        '''
         return self.book_factory(book_id)
+    def _make_task(self,book_id):
+        '''
+        Returns new Task instance from book_id.
+        Implement in subclass
+        '''
+        raise NotImplementedError()
+
+    def _find_resolution(self, t):
+        '''
+        Check t for conflicts that need to be resolved (i.e. existing backups).
+        Resolve the conflicts, update t accordingly and return it.
+        Should be called after _make_task. Implement in subclass
+        '''
+        raise NotImplementedError()
+
+    def _process_task(self, t):
+        '''
+        Execute action based on status in t. Should be called after _find_resolution.
+        Implement in subclass
+        '''
+        raise NotImplementedError()
+
 '''
 @dataclass
 class session_base:

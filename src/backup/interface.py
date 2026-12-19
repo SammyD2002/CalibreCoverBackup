@@ -1,5 +1,5 @@
-from calibre_plugins.cover_backup.ui import LogPrefixWrapper
 from calibre_plugins.cover_backup.base import BackupStatus,Resolution
+from calibre_plugins.cover_backup.base.interface import qsession_base
 from calibre_plugins.cover_backup.backup import BackupResolution,BackupResult,session_backup,BackupTask
 from typing import override
 from qt.core import (Qt,QObject,pyqtSignal,QEventLoop)
@@ -20,62 +20,22 @@ class QBackupTask(BackupTask,QObject):
         QObject.__init__(self,parent)
         book.setParent(self)
 
-class ui_backup(session_backup,QObject):
-    doBook = pyqtSignal(int) # Emitted to tell us to process a book by connecting it to do_book.
-    needsResolution = pyqtSignal(int) # Connected to QObject on main thread used to trigger prompts. (id)
-    processingComplete = pyqtSignal() # Emitted when processing is complete or aborted by user dialog response, will print final summary to log.
-    jobComplete = pyqtSignal() # Emitted after final summary is printed, will initiate teardown.
-    initialized: bool = False
+class ui_backup(session_backup,qsession_base):
+    #initialized: bool = False
     def __init__(self,*args,**kwargs):
-        parent = kwargs.pop('parent',None)
-        ph = kwargs.pop('prompt')
-        if len(args) == 1: args.insert(0,[])
+        #if len(args) == 1: args.insert(0,[])
         session_backup.__init__(self,*args,**kwargs)
+        '''
         self.base_log = self.log
         self.log = LogPrefixWrapper(self.log,'WORKER: ',base_interval=ph.log._interval)
         QObject.__init__(self,parent)
-        # Turn ow_modes into a deque
-        self.ow_modes = deque(self.ow_modes)
+        # Turn resolutions into a deque
+        self.resolutions = deque(self.resolutions)
         self.task_queue = deque()
         # Used to store task where user aborted via dialog, and allows us to know when to QUIT.
-        self.last_id = None
-        self.abortedAt = None
-        self.doBook.connect(self.do_book,Qt.ConnectionType.QueuedConnection)
-        self.processingComplete.connect(self.finishSession)
-        self.jobComplete.connect(self.deleteLater, Qt.ConnectionType.QueuedConnection)
-        self.prompt_handler = ph
+        self.last_id = self.abortedAt = None
+        '''
 
-    @property
-    def prompt_handler(self):
-        return self.__phandler
-
-    @prompt_handler.setter
-    def prompt_handler(self,ph):
-        assert ph is not None
-        self.__phandler = ph
-        self.needsResolution.connect(ph.getResolution,Qt.ConnectionType.QueuedConnection)
-        self.destroyed.connect(ph.deleteLater,Qt.ConnectionType.DirectConnection)
-        self.app_exit = ph.exit_event
-        ph.appExit.connect(self.terminateSession)
-        ph.resolutionReached.connect(self.recieveResolution,Qt.ConnectionType.QueuedConnection)
-
-    def recieveResolution(self, br):
-        #br = BackupResolution(scope,action,book_id=book_id,paths=paths)
-        self.log.debug('Recieved Resolution',br)
-        if br.isGlobal(): self.ow_modes.append(br)
-        else: self.ow_modes.insert(0,br)
-        self.do_book()
-
-    def handleDialogAbort(self, t):
-        self.abortedAt = t
-    
-    def finishSession(self):
-        c,b,results = self.summarize_results()
-        self.base_log.info('\n'.join(['SUMMARY:'] + results))
-        self.jobComplete.emit()
-
-    def terminateSession(self):
-        self.deleteLater()
     
     @override
     def do_book(self,book_id=None):
@@ -100,15 +60,21 @@ class ui_backup(session_backup,QObject):
                 if len(self.task_queue) > 0: continue
             break
         if last_book == self.last_id or self.abortedAt is not None or self.abort.isSet(): self.processingComplete.emit()
+    @override
+    def summarize_exit(self,count):
+        total,ast = super().summarize_exit(count)
+        # Add appropriate header.
+        match(ast):
+            case 2: return f'Aborted via backup conflict dialog ({count}/{total} Title(s) Processed)',total,ast
+            case 1: return f'Aborted via job manager ({count}/{total} Title(s) Processed)',total,ast # No + 1, as the task should be re-enqueued if abort is set
+            case 0: return f'{total} Title(s) Processed',total,ast
 
     @override
     def summarize_results(self):
         count, base = super().summarize_results()
-        # Add appropriate header.
-        if (a1 := self.abortedAt is not None): base.insert(0, f'Aborted via backup conflict dialog ({count}/{(total := len(self.task_queue) + 1 + count)} Title(s) Processed)')
-        elif (a2 := self.abort.isSet()): base.insert(0, f'Aborted via job manager ({count}/{(total := len(self.task_queue) + count)} Title(s) Processed)') # No + 1, as the task should be re-enqueued if abort is set
-        else: base.insert(0,f'{(total := count)} Title(s) Processed')
-        if a1 or a2:
+        hdr,total,ast = self.summarize_exit(count)
+        base.insert(0,hdr)
+        if ast > 0:
             base.append(f'UNPROCESSED:{("\n\t" + "\n\t".join([r.result_summary.summarize_brief() for r in self.task_queue])) if len(self.task_queue) > 0 else " NONE!"}')
             self.task_queue.clear()
         return count,total,base
@@ -135,12 +101,13 @@ class ui_backup(session_backup,QObject):
         return self.task_queue.popleft()
 
 
-def execute_session(ids, book_factory,ow_modes=[],*,log,notifications,abort,prompt):
+def execute_session(ids, book_factory,resolutions=[],*,log,notifications,abort,prompt):
     l = QEventLoop(None)
     # Modes, Factory, KWARGS
     # Skip by default for now.
     log.debug('WORKER: Initializing ui_backup instance...')
-    s = ui_backup(ow_modes,book_factory,log=log,notifications=notifications,abort=abort,parent=l,prompt=prompt)
+    log.debug('MRO:',ui_backup.mro())
+    s = ui_backup(resolutions,book_factory,log=log,notifications=notifications,abort=abort,parent=l,prompt=prompt)
     s.log.debug('Setting prompt handler in ui_backup instance...')
     #s.prompt_handler = prompt
     s.destroyed.connect(l.exit)

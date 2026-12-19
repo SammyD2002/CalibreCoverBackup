@@ -1,6 +1,7 @@
-from qt.core import (Qt,QObject,QVBoxLayout,QPushButton,pyqtSignal,QLabel)
+from qt.core import (Qt,QObject,QVBoxLayout,QPushButton,pyqtSignal,QLabel,QWidget,QHBoxLayout,QCheckBox,QComboBox,QPalette)
 from ..base.book import BookTemplate,BookClassFactory
 from ..base import WorkerMixin
+from .buttons import *
 #from calibre_plugins.cover_backup.base.book import BookTemplate,BookClassFactory
 #from calibre_plugins.cover_backup.base import WorkerMixin
 from calibre.utils.logging import GUILog,Log
@@ -8,6 +9,7 @@ from calibre.constants import DEBUG
 from typing import override
 from time import perf_counter_ns
 from threading import Lock
+
 class UnsafeLogWrapper(Log):
     def __init__(self, other_log: Log) -> None:    
         Log.__init__(self, level=other_log.filter_level)
@@ -46,7 +48,6 @@ class interval:
         nt = interval(self._time)
         nt._fmt = self._fmt
         return nt
-
 
     @protect
     def __str__(self):
@@ -94,14 +95,16 @@ class QBookBase(BookTemplate,QObject):
         cls._tfield = db.fields['title']
         cls._afield = db.fields['authors']
         super().__init_subclass__(**kwargs)
-
+'''
 class QSession(QObject, WorkerMixin):
     def __init__(self, book_factory, **kwargs):
         QObject.__init__(self,kwargs.pop('parent',None))
         WorkerMixin.__init__(self,book_factory,**kwargs)
+'''
 
 # Base classes useful for creating dialogs.
 class ActionButtonMixin:
+    resolution_t =  None
     def inputValid(self):
         '''
         Returns whether or not user input on the button(s) widgets is valid.
@@ -114,21 +117,6 @@ class ActionButtonMixin:
         return None
 
     def make_resolution(self):
-        raise NotImplementedError('Must be implemented in subclass!')
-
-class CustomPushButton(QPushButton):
-    def __init__(self,label,parent=None,*,layout_cls=QVBoxLayout):
-        QPushButton.__init__(self,parent)
-        self.setLayout(lay := layout_cls())
-        lay.addWidget(lb := QLabel(self.tr(label)))
-        lb.setBuddy(self)
-
-    @override
-    def sizeHint(self):
-        if self.layout():
-            # the button now has a layout, return its size hint
-            return self.layout().sizeHint()
-        # no layout set, return the result of the default implementation
-        return super().sizeHint()
-
+        if self._resolution_t == None: raise NotImplementedError('Must be implemented in subclass!')
+        else: return self._resolution_t(Resolution.Scope.All,self.group().id(self),book=self.parent().book.book_id) if (gl := self.gl_scope) is None else self.resolution_t(gl, self.group().id(self))
 

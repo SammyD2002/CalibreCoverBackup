@@ -1,14 +1,20 @@
 from calibre_plugins.cover_backup.base import BackupStatus,Resolution
 from calibre_plugins.cover_backup.backup import BackupResolution,BackupResult
 from calibre_plugins.cover_backup.base.prompt_handler import prompt_handler
-from calibre_plugins.cover_backup.ui import ActionButtonMixin,CustomPushButton
-from calibre_plugins.cover_backup.ui.cover_dialog import CoverListView,PreviewWidget,prepareCoverWidgets,swapViewerModel,CoverSelectDialog
+from calibre_plugins.cover_backup.ui import ActionButtonMixin
+from calibre_plugins.cover_backup.ui import AccentPushButton as QPushButton
+from calibre_plugins.cover_backup.ui import AccentCustomPushButton as CustomPushButton
+#from calibre_plugins.cover_backup.ui import DisabledTransparentFilter,ChildSwitch
+from calibre_plugins.cover_backup.ui.cover_dialog import CoverListView,PreviewWidget,MultiCoverSelectDialog
 from typing import override
 from queue import Queue,Empty,ShutDown
-from qt.core import (Qt,QObject,QWidget,QCheckBox,QComboBox,QDialog,QDialogButtonBox,QPushButton,QHBoxLayout,QVBoxLayout,QLabel,QButtonGroup,pyqtSignal,QSizePolicy)
+from qt.core import (Qt,QObject,QWidget,QCheckBox,QComboBox,QDialog,QDialogButtonBox,QHBoxLayout,QVBoxLayout,QLabel,QButtonGroup,pyqtSignal,QSizePolicy)
 # Test prompt and handler. Will always skip backups with conflicts.
 class DummyPrompt(QObject):
     finished = pyqtSignal(int)
+    '''
+    Fake prompt dialog used for testing that resolves to skip
+    '''
     def __init__(self,book,parent=None):
         super().__init__(parent)
         self.book = book
@@ -16,6 +22,9 @@ class DummyPrompt(QObject):
         self.finished.emit(BackupStatus.Skip)
 
 class DummyHandler(prompt_handler):
+    '''
+    Fake handler class that creates a DummyHandler class instance, which always resolves to skip.
+    '''
     @override
     def _startPrompt(self,book):
         self.log.debug('Starting prompt with book',book)
@@ -27,74 +36,53 @@ class DummyHandler(prompt_handler):
         self.log.debug('Finished prompt with result', result, 'with resolution settings', f'SCOPE={br.scope},ACTION={br.action},BOOK={br.book},PATHS={br.paths}')
         return br
 
-    '''
-class ChoiceBox(QWidget):
-    def __init__(self,parent=None):
-        QWidget.__init__(self,parent)
-        self.setLayout(layout := QHBoxLayout())
-        #self.__init__ow_box()
-        self.choices = QDialogButtonBox()
-        self.choices.setStandardButtons(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        layout.addWidget(self.choices)
-    def __init__ow_box(self):
-        self.__l1 = QLabel('Do this for all books with')
-        self.__l2 = QLabel("existing backup(s).")
-        self.layout().addWidget(self.__l1)
-        self.ow_choices = QComboBox()
-        self.ow_choices.addItem('any',userData=Resolution.Scope.All)
-        self.ow_choices.addItem('one',userData=Resolution.Scope.Single)
-        self.ow_choices.addItem('multiple',userData=Resolution.Scope.Multi)
-        self.ow_choices.setCurrentIndex(0)
-        self.layout().addWidget(self.ow_choices)
-        self.layout().addWidget(self.__l2)
-    def setHasNext(self,hn):
-        visible = not hn
-        self.check.setHidden(visible)
-        self.ow_choices.setHidden(visible)
-        self.__l1.setHidden(visible)
-        self.__l2.setHidden(visible)
-    @property
-    def ow_choice(self):
-        return self.ow_choices.currentData() if self.check.isChecked() else None
-    '''
-
 class BackupButtonMixin(ActionButtonMixin):
+    '''
+    Variant of ActionButtonMixin that creates a BackupResolution instance.
+    TODO: Replace with resolution_t attribute in subclass.
+    '''
     @override
     def make_resolution(self):
         return BackupResolution(Resolution.Scope.All,self.group().id(self),book=self.parent().book.book_id) 
 
+# Button without global scope options that creates a backup resolution when make_resolution is called.
 ActionButton = type('ActionButton',(BackupButtonMixin,QPushButton),{})
-
-class BuddyLabel(QLabel):
-    @override
-    def mousePressEvent(self,event):
-        if self.buddy() is not None: self.buddy().toggle()
-        super().mousePressEvent(event)
-class BoxButton(BackupButtonMixin,CustomPushButton):
+class BoxButton(ActionButtonMixin,CustomPushButton):
     '''
+    Button that includes a checkbox and combo box to select the scope of an action
     Used if there are more books to be handled; does this by adding the checkbox and combo box.
     '''
     def __init__(self,label:str,*gl_opts:*tuple[opt_text,opt_role],parent=None):
         if len(gl_opts) % 2 != 0: raise ValueError('Passed odd number of options for gl_opts.')
         CustomPushButton.__init__(self,label,parent)
-        lay = self.layout()
-        lay.addWidget(ow := QWidget())
+        #self.installEventFilter(ChildSwitch(self))
+        #lay = self.layout()
+        #lay.addWidget(ow := QWidget(self))
+        self._add_body_widget(ow := QWidget(self))
         ow.setLayout(l2 := QHBoxLayout())
-        l2.addWidget(cb := QCheckBox(""))
-        cb.setEnabled(False)
+        # If only one scope exists
+        l2.addWidget(cb := QCheckBox("",ow))
+        #cb.setEnabled(False)
         self.__gl_box = cb
-        l2.addWidget(lb1 := BuddyLabel('Do this for all titles with'))
+        l2.addWidget(lb1 := CustomPushButton.BuddyLabel('Do this for all titles with'))
         lb1.setBuddy(cb)
-        l2.addWidget(cc := QComboBox())
+        l2.addWidget(cc := QComboBox(parent=ow))
         l2.addWidget(QLabel("existing backup(s)."))
         l2.addStretch()
-        cc.setEnabled(False)
+        #cc.setEnabled(False)
         self.__ch_box = cc
         self.gl_choices = cc
-        self.toggled.connect(cb.setEnabled)
-        self.toggled.connect(cc.setEnabled) 
         for ib in range(0,len(gl_opts),2): self.gl_choices.addItem(gl_opts[ib],userData=gl_opts[ib+1])
-    
+    '''
+    @override
+    def childEvent(self,c_event):
+        print('Child TYPE',c_event.child().__class__.__name__)
+        print('Child added:',c_event.added())
+        print('Polished:',c_event.polished())
+        if c_event.polished(): c_event.child().installEventFilter(DisabledTransparentFilter(c_event.child()))
+        return c_event.accept()
+        #return super().childEvent(c_event)
+    '''
     @ActionButtonMixin.gl_scope.getter
     def gl_scope(self):
         return self.__ch_box.currentData() if self.__gl_box.isChecked() else None
@@ -104,13 +92,17 @@ class BoxButton(BackupButtonMixin,CustomPushButton):
         # Get button id
         return BackupResolution(Resolution.Scope.All,self.group().id(self),book=self.parent().book.book_id) if (gl := self.gl_scope) is None else BackupResolution(gl, self.group().id(self))
 
+
 class CoverSelectButton(ActionButtonMixin,CustomPushButton):
+    '''
+    CustomPushButton subclass that includes button to open a CoverSelectDialog and select 1+ covers to replace with the current backup.
+    '''
     def __init__(self,label,parent=None,*,select_label="Select Backups"): 
         super().__init__(label,parent)
         self.cs_dialog = None
-        clay = self.layout()
+        #clay = self.layout()
         self.cs_button = QPushButton()
-        clay.addWidget(cs := self.cs_button)
+        self.blayout.addWidget(cs := self.cs_button)
         cs.pressed.connect(self.show_cover_select)
         self.__paths = []
         self.updateSelectLabel(select_label)
@@ -120,16 +112,16 @@ class CoverSelectButton(ActionButtonMixin,CustomPushButton):
     def show_cover_select(self):
         #print('Opening cover dialog')
         if self.cs_dialog is None:
-            self.cs_dialog = CoverSelectDialog(self.parent().book,self.parent(),multi=True)
+            self.cs_dialog = MultiCoverSelectDialog(self.parent().book,self.parent(),prompt='Select cover(s) to replace with backup.')
             self.cs_dialog.finished.connect(self.cover_dialog_finished)
         self.cs_dialog.setResult(QDialog.DialogCode.Rejected)
         self.cs_dialog.open()
 
     def cover_dialog_finished(self,result):
         #print('Cover select dialog finished with result',result)
-        if result == QDialog.DialogCode.Rejected: self.cs_dialog.viewer.model().revert()
+        if result == QDialog.DialogCode.Rejected: self.cs_dialog.revert()
         else: 
-            if self.cs_dialog.viewer.model().submit(): self.paths = self.cs_dialog.viewer.selectedPaths()
+            if self.cs_dialog.viewer.model().submit(): self.paths = self.cs_dialog.selection
     
     def updateSelectLabel(self,base=None):
         if base is not None: self.__cs_base = base
@@ -153,6 +145,9 @@ class CoverSelectButton(ActionButtonMixin,CustomPushButton):
         return BackupResolution(Resolution.Scope.All,self.group().id(self),book=self.parent().book.book_id,paths=self.__paths)
 
 class BackupDialog(QDialog):
+    '''
+    Dialog used to prompt user to select a course of action if exactly one backup is already written for the title.
+    '''
     def __init__(self,book,hasNext,parent=None):
         QDialog.__init__(self,parent)
         self.setSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Minimum)
@@ -209,17 +204,21 @@ class BackupDialog(QDialog):
         super().reject()
 
 class MultiBackupDialog(BackupDialog):
+    '''
+    Variant of BackupDialog that allows user to select and replace multiple backups. Used when 2+ backups for a title already exist.
+    '''
     @override
     def _init__choices(self):
         super()._init__choices()
         self.layout().addWidget(cs_button := CoverSelectButton("Create new backup, &replace selected backup(s)",self))
         cs_button.setCheckable(True)
         self.conflict_buttons.addButton(cs_button,BackupStatus.Overwrite)
-    def clearModel(self):
-        swapViewerModel(self.viewer,None)
 
  
 class BackupPromptHandler(prompt_handler):
+    '''
+    Recieves requests for user intervention, creates the appropriate BackupDialog prompt, and transmits results back to worker.
+    '''
     @override
     def _startPrompt(self,book):
         args = (book,book.book_id != self.last_id,self.parent())

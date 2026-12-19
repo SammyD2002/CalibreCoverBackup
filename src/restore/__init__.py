@@ -1,6 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass,field
 from typing import override
-from calibre_plugins.cover_backup.base import session_base,wrap_log,RestoreStatus
+from calibre_plugins.cover_backup.base import session_base,wrap_log,RestoreStatus,Resolution
 from calibre_plugins.cover_backup.restore.result import RestoreResult
 from calibre_plugins.cover_backup.base.book import BookBase
 from os import path
@@ -33,26 +33,60 @@ class RestoreTask:
     @property
     def result_summary(self):
         return RestoreResult.StatusResult[self.status](self.book,rpath=self.r_path)
-
+@dataclass
+class RestoreResolution(Resolution):
+    action: RestoreStatus
+    r_path: str|None = field(kw_only=True,default=None)
+    def checkMatch(self,task):
+        if self.match_scope(task.book) and self.match_id(task.book):
+            task.status = self.action
+            if self.action == RestoreStatus.Restore: task.r_path = self.r_path
+            return True
+        return False
 
 class session_restore(session_base):
-    def __init__(self,br_mode,*args,**kwargs):
+    def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
-        self.br_mode = br_mode
+        print(f'Starting with resolutions {self.resolutions}...')
         self.skipped = []
         self.restored = []
-
-    def do_book(self,book_id):
-        t = RestoreTask(super().do_book(book_id),RestoreStatus.Initial)
-        # Handle pending here.
-        if t.status == RestoreStatus.Pending: t.status = RestoreStatus.Restore if self.br_mode else RestoreStatus.Skip
+    @override
+    def _make_task(self,book_id):
+        return RestoreTask(super().do_book(book_id),RestoreStatus.Initial)
+    @override
+    def _find_resolution(self, t):
+        #if t.status == RestoreStatus.Pending: t.status = RestoreStatus.Restore if self.br_mode else RestoreStatus.Skip
+        if t.status == RestoreStatus.Pending: # If status is pending, handle conflict
+            #marr = [(OverwriteMode.Scope.Multi if len(t.book.ext_paths) > 1 else OverwriteMode.Scope.Single),OverwriteMode.Scope.All]
+            #print(f'Detected Scope: {marr[0]}')
+            #mode = OverwriteMode.Scope.Multi if len(t.book.ext_paths) > 1 else OverwriteMode.Scope.Single
+            for m in self.resolutions:
+                if m.checkMatch(t): break
+                '''
+                if m.scope == mode or m.scope == OverwriteMode.Scope.All:
+                    print(f'Setting from mode {m.scope} to action {m.action}')
+                    t.status = m.action
+                    break
+                elif m.scope * -1 == t.book.book_id: 
+                    t.status = m.action
+                    t.rm_paths = m.paths.sort()
+                    break
+                '''
+        return t
+    @override
+    def _process_task(self, t):
         # Restore if possible, otherwise skip.
         if t.status == RestoreStatus.Restore:
             t.r_path = t.book.restore_cover()
             self.restored.append(t)
         else: self.skipped.append(t)
         return t
-
+    @override 
+    def do_book(self,book_id):
+        t = self._make_task(book_id)
+        # Handle pending here.
+        self._find_resolution(t)
+        return self._process_task(t)
     @override
     def summarize_results(self):
         print(f'SKIPPED:{("\n\t" + "\n\t".join([r.result_summary.summarize_brief() for r in self.skipped])) if len(self.skipped) > 0 else " NONE!"}')

@@ -19,7 +19,7 @@ class UnprocessedBase(BackupResult, status=BackupStatus.Initial):
         super().__init__(book,changed)
 
 class ProcessedBase(UnprocessedBase, status=BackupStatus.Pending):
-    def __init__(self,book,changed=True):
+    def __init__(self,book,changed=True,**kwargs):
         super().__init__(book,changed)
         self.existing = set(book.ext_paths)
     @property
@@ -31,14 +31,15 @@ class ProcessedBase(UnprocessedBase, status=BackupStatus.Pending):
     @property
     def suffix_lines(self):
         return self._make_suffix_lines()
-    
     def _make_suffix_lines(self, prefix='  Kept ', src=None):
         if src is None: src = self.existing
         return list([f"{prefix}'{p}'" for p in src])
-    
     @override
     def summarize_full(self):
         return '\n'.join(self.prefix_lines + self.suffix_lines)
+    @override
+    def summarize_brief(self):
+        return self.header
 '''
 Aborted Format:
     LONG: Aborted Backup Creation at <TITLE> [ID]
