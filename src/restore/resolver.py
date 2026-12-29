@@ -23,9 +23,28 @@ class RestoreButton(RestoreButtonMixin,AccentCustomPushButton):
     def __init__(self,label:str,l2='Do this for all titles with multiple existing backups',parent=None):
         super().__init__(label,parent)
         self.__gl_check = QCheckBox(l2)
-        self.layout().addWidget(self.__gl_check)
-        self.toggled.connect(self.__gl_check.setEnabled)
-        self.__gl_check.setEnabled(False)
+        self._add_body_widget(self.__gl_check) 
+        #self.toggled.connect(self.print_colors)
+        p = self.__gl_check.palette()
+        p.setColor(QPalette.ColorGroup.Disabled,QPalette.ColorRole.WindowText,p.color(QPalette.ColorGroup.Disabled,QPalette.ColorRole.Text))
+        self.__gl_check.setPalette(p)
+        #self.toggled.connect(self.__gl_check.setEnabled)
+        #self.__gl_check.setEnabled(False)
+    '''
+    def print_colors(self):
+        print('COLOR GROUP:',self.__gl_check.palette().currentColorGroup().name)
+        for g in QPalette.ColorGroup:
+            s = g.name + ':'
+            for r in [QPalette.ColorRole.Text,QPalette.ColorRole.ButtonText,QPalette.ColorRole.BrightText,QPalette.ColorRole.WindowText]:
+                s += f' {r.name}:{self.__gl_check.palette().color(QPalette.ColorGroup(g),r).name(QColor.NameFormat.HexRgb)}'
+            print(s)
+        print('TEXT ROLE (D I A)',self.__gl_check.palette().color(QPalette.ColorGroup.Disabled,).name(QColor.NameFormat.HexRgb),\
+            self.__gl_check.palette().color(QPalette.ColorGroup.Inactive,QPalette.ColorRole.Text).name(QColor.NameFormat.HexRgb),\
+            self.__gl_check.palette().color(QPalette.ColorGroup.Active,QPalette.ColorRole.Text).name(QColor.NameFormat.HexRgb))
+        print('BUTTONTEXT ROLE (D I A)',self.__gl_check.palette().color(QPalette.ColorGroup.Disabled,).name(QColor.NameFormat.HexRgb),\
+            self.__gl_check.palette().color(QPalette.ColorGroup.Inactive,QPalette.ColorRole.ButtonText).name(QColor.NameFormat.HexRgb),\
+            self.__gl_check.palette().color(QPalette.ColorGroup.Active,QPalette.ColorRole.ButtonText).name(QColor.NameFormat.HexRgb))
+    '''
     @ActionButtonMixin.gl_scope.getter
     def gl_scope(self):
         return Resolution.Scope.Multi if self.__gl_check.checkState() == Qt.CheckState.Checked else None
