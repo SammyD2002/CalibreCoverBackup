@@ -3,7 +3,7 @@ from typing import override
 from calibre_plugins.cover_backup.base import session_base,WorkerMixin,BackupStatus,Resolution#,wrap_log
 from calibre_plugins.cover_backup.base.book import BookBase
 from .result import BackupResult
-from os import path,remove
+from os import path,remove,devnull
 from sys import stdout
 from enum import IntEnum
 
@@ -13,12 +13,13 @@ class BackupTask:
     status: BackupStatus = BackupStatus.Initial
     w_path: str|None = None
     rm_paths: list[str]|None = None
+    cc_match: str|None = None
     def __post_init__(self):
-        if len(self.book.ext_paths) > 0: self.status = BackupStatus.Pending
+        if len(self.book.ext_paths) > 0: self.status,self.cc_match = (BackupStatus.Pending,None) if (p := self.book.ext_cc_backup) is devnull else (BackupStatus.Skip,p)
         else: self.status = BackupStatus.Write
     @property
     def result_summary(self):
-        return BackupResult.StatusResult[self.status](self.book,wpath=self.w_path,removed=self.rm_paths)
+        return BackupResult.StatusResult[self.status](self.book,wpath=self.w_path,removed=self.rm_paths,cc_match=self.cc_match)
 
 @dataclass
 class BackupResolution(Resolution):
@@ -99,6 +100,8 @@ class session_backup(session_base):
         #print('Doing id',book_id)
         t = self._make_task(book_id)
         if t is None: return
+        print('Book SHA256 Checksum:',t.book.cc_hash)
+        print('Book has current backup:',t.book.ext_cc_backup)
         # Handle conflict based on configured modes.
         self._find_resolution(t)
         return self._process_task(t)

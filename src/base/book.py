@@ -1,6 +1,7 @@
 from enum import IntEnum
+import hashlib
 import glob
-from os import PathLike,path,remove
+from os import PathLike,path,remove,devnull
 from calibre.library import db as db_api
 import logging
 import re
@@ -19,10 +20,10 @@ class BookTemplate:
     _tfield = None
     _afield = None
     _dir : str|None = None
-
+    _hash = hashlib.sha256
     def __init__(self,book_id):
         self.book_id = book_id
-        self.__title = self.__authors = self.__cover = self.__ext_paths = None
+        self.__title = self.__authors = self.__cover = self.__ext_paths = self.__cc_hash = self.__cc_backup = None
 
     @property
     def title(self)->str:
@@ -47,6 +48,42 @@ class BookTemplate:
         '''
         DN = f'{self.book_id}_{self.title}' if any(self.authors == a for a in ['','Unknown']) else f'{self.book_id}_{self.title} [{', '.join(self.authors)}]'
         return path.abspath(path.join(self._dir, DN + '.jpg'))
+
+    @property
+    def cc_hash(self):
+        '''
+        Returns computed hash of current cover image.
+        '''
+        if self.__cc_hash is None:
+            cf = self._db.cover(self.book_id,as_file=True)
+            if cf is None: self.__cc_hash = self._hash().digest()
+            else:
+                self.__cc_hash = hashlib.file_digest(cf,self._hash).digest()
+                cf.close()
+        return self.__cc_hash
+            
+    @property
+    def ext_cc_backup(self)->str:
+        '''
+        Compute checksum of each existing backup image and compare it to the current image's checksum.
+        Returns path of first match without checking remaining images.
+        '''
+        if self.__cc_backup is None:
+            self.__cc_backup = devnull
+            # Get current cover image hash
+            cch = self.cc_hash
+            ext = self.ext_paths
+            for p in self.ext_paths:
+                with open(p,'rb') as bf:
+                    ext_hash = hashlib.file_digest(bf,self._hash).digest()
+                    print('cch:',cch)
+                    print('ext:',ext_hash)
+                    print('')
+                    if ext_hash == cch:
+                        self.__cc_backup = p
+                        break
+        return self.__cc_backup
+        
     
     @property
     def ext_paths(self)->list[PathLike]:
