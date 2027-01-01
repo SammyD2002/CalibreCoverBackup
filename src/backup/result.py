@@ -47,7 +47,7 @@ Aborted Format:
 '''
 class Aborted(UnprocessedBase, status=BackupStatus.Abort):
     def __init__(self,task):
-        super().__init__(book)
+        super().__init__(task)
     @override
     def summarize_full(self):
         return f"Aborted Backup Creation at '{self.header}'."
@@ -94,7 +94,7 @@ SHORT V2: <TITLE> [ID]: WROTE <BASENAME>
 '''
 class Written(ProcessedBase, status=BackupStatus.Write):
     def __init__(self,task):
-        super().__init__(book,True)
+        super().__init__(task,True)
         self.location = task.wpath if task.wpath is not None else task.book.unique_path
     @ProcessedBase.long_header.getter
     def long_header(self):
@@ -122,7 +122,6 @@ SHORT V2: <TITLE> [ID]: WROTE <BASENAME>, REPLACED '<rm_1>','<rm_2>',...
 '''
 class Overwritten(Written, status=BackupStatus.Overwrite):
     def __init__(self,task):
-        #super().__init__(book,wpath,**kwargs)
         super().__init__(task)
         if wpath in self.existing: self.existing.remove(wpath)
         self.removed = set(p for p in removed if p != wpath)
