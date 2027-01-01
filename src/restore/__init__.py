@@ -32,7 +32,7 @@ class RestoreTask:
         
     @property
     def result_summary(self):
-        return RestoreResult.StatusResult[self.status](self.book,rpath=self.r_path)
+        return RestoreResult.StatusResult[self.status](self)
 @dataclass
 class RestoreResolution(Resolution):
     action: RestoreStatus

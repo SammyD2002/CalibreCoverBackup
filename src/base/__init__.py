@@ -61,7 +61,7 @@ class Result:
     Action result base class
     '''
     header: str|None = None
-    def __init__(self, book,changed):
+    def __init__(self,book,changed):
         '''
         changed is a bool used to dictate whether a backup/book was altered.
         '''

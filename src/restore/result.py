@@ -15,13 +15,13 @@ class RestoreResult(Result):
 RestoreResult.StatusResult = dict()
 
 class UnprocessedBase(RestoreResult, status=RestoreStatus.Initial):    
-    def __init__(self,book,changed=False,**kwargs):
-        super().__init__(book,changed)
+    def __init__(self,task,changed=False):
+        super().__init__(task.book,changed)
 
 class ProcessedBase(UnprocessedBase, status=RestoreStatus.Pending):
-    def __init__(self,book,changed=True,**kwargs):
-        super().__init__(book,changed)
-        self.existing = set(book.ext_paths)
+    def __init__(self,task,changed=True):
+        super().__init__(task,changed)
+        self.existing = set(task.book.ext_paths)
     @property
     def long_header(self):
         return self.header
@@ -48,8 +48,8 @@ Aborted Format:
     SHORT: <TITLE> [ID]: ABORTED
 '''
 class Aborted(UnprocessedBase, status=RestoreStatus.Abort):
-    def __init__(self,book,**kwargs):
-        super().__init__(book)
+    def __init__(self,task):
+        super().__init__(task)
     @override
     def summarize_full(self):
         return f"Aborted Backup Restoration at '{self.header}'."
@@ -69,9 +69,9 @@ SHORT: <TITLE> [ID]: WROTE <BASENAME>, KEPT '<ext_1>','<ext_2>',...
 SHORT V2: <TITLE> [ID]: WROTE <BASENAME>
 '''
 class Restored(ProcessedBase, status=RestoreStatus.Restore):
-    def __init__(self,book,rpath=None,**kwargs):
-        super().__init__(book,True)
-        self.location = rpath if rpath is not None else book.base_path
+    def __init__(self,task):
+        super().__init__(task,True)
+        self.location = task.r_path if task.r_path is not None else task.book.base_path
     @ProcessedBase.long_header.getter
     def long_header(self):
         return f"Restored backup for {self.header}."
@@ -99,11 +99,11 @@ SHORT (NO BACKUPS): <TITLE> [ID]: HAD NO BACKUPS
 SHORT (MULTIPLE BACKUPS): <TITLE> [ID]: HAD BACKUPS LEFT '<ext_1>','<ext_2>',...
 '''
 class Skipped(ProcessedBase, status=RestoreStatus.Skip):
-    def __init__(self,book,**kwargs):
-        super().__init__(book,False)
+    def __init__(self,task):
+        super().__init__(task,False)
     @ProcessedBase.long_header.getter
     def long_header(self): 
-        return f"Skipped backup restoration for {self.header} ({('No backups found' if len(self.existing) > 1 else 'Multiple backups found')})."
+        return f"Skipped backup restoration for {self.header} ({('Multiple backups found' if len(self.existing) > 1 else 'No backups found')})."
     @override
     def _make_suffix_lines(self):
         if len(self.existing) > 1: return super()._make_suffix_lines(prefix='  At ')
