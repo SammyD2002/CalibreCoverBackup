@@ -95,7 +95,7 @@ SHORT V2: <TITLE> [ID]: WROTE <BASENAME>
 class Written(ProcessedBase, status=BackupStatus.Write):
     def __init__(self,task):
         super().__init__(task,True)
-        self.location = task.wpath if task.wpath is not None else task.book.unique_path
+        self.location = task.w_path if task.w_path is not None else task.book.unique_path
     @ProcessedBase.long_header.getter
     def long_header(self):
         return f"Created new backup for {self.header}."
@@ -123,8 +123,8 @@ SHORT V2: <TITLE> [ID]: WROTE <BASENAME>, REPLACED '<rm_1>','<rm_2>',...
 class Overwritten(Written, status=BackupStatus.Overwrite):
     def __init__(self,task):
         super().__init__(task)
-        if wpath in self.existing: self.existing.remove(wpath)
-        self.removed = set(p for p in removed if p != wpath)
+        if w_path in self.existing: self.existing.remove(w_path)
+        self.removed = set(p for p in removed if p != w_path)
         self.existing -= self.removed
         
     @ProcessedBase.long_header.getter
