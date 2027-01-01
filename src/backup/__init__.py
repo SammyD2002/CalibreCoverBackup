@@ -19,7 +19,7 @@ class BackupTask:
         else: self.status = BackupStatus.Write
     @property
     def result_summary(self):
-        return BackupResult.StatusResult[self.status](self.book,wpath=self.w_path,removed=self.rm_paths,cc_match=self.cc_match)
+        return BackupResult.StatusResult[self.status](self)
 
 @dataclass
 class BackupResolution(Resolution):

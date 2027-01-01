@@ -15,13 +15,13 @@ class BackupResult(Result):
 BackupResult.StatusResult = dict()
 
 class UnprocessedBase(BackupResult, status=BackupStatus.Initial):    
-    def __init__(self,book,changed=False,**kwargs):
-        super().__init__(book,changed)
+    def __init__(self,task,changed=False):
+        super().__init__(task.book,changed)
 
 class ProcessedBase(UnprocessedBase, status=BackupStatus.Pending):
-    def __init__(self,book,changed=True,**kwargs):
-        super().__init__(book,changed)
-        self.existing = set(book.ext_paths)
+    def __init__(self,task,changed=True):
+        super().__init__(task,changed)
+        self.existing = set(task.book.ext_paths)
     @property
     def long_header(self):
         return self.header
@@ -46,7 +46,7 @@ Aborted Format:
     SHORT: <TITLE> [ID]: ABORTED
 '''
 class Aborted(UnprocessedBase, status=BackupStatus.Abort):
-    def __init__(self,book,**kwargs):
+    def __init__(self,task):
         super().__init__(book)
     @override
     def summarize_full(self):
@@ -65,9 +65,10 @@ LONG:
 SHORT: <TITLE> [ID]: KEPT '<ext_1>','<ext_2>',...
 '''
 class Skipped(ProcessedBase, status=BackupStatus.Skip):
-    def __init__(self,book,**kwargs):
-        super().__init__(book,False)
-        self.ext_match = kwargs.get('cc_match',None)
+    def __init__(self,task):
+        super().__init__(task,False)
+        #self.ext_match = kwargs.get('cc_match',None)
+        self.ext_match = task.cc_match
         if self.ext_match is not None: self.existing.remove(self.ext_match)
     @ProcessedBase.long_header.getter
     def long_header(self):
@@ -92,9 +93,9 @@ SHORT: <TITLE> [ID]: WROTE <BASENAME>, KEPT '<ext_1>','<ext_2>',...
 SHORT V2: <TITLE> [ID]: WROTE <BASENAME>
 '''
 class Written(ProcessedBase, status=BackupStatus.Write):
-    def __init__(self,book,wpath=None,**kwargs):
+    def __init__(self,task):
         super().__init__(book,True)
-        self.location = wpath if wpath is not None else book.unique_path
+        self.location = task.wpath if task.wpath is not None else task.book.unique_path
     @ProcessedBase.long_header.getter
     def long_header(self):
         return f"Created new backup for {self.header}."
@@ -120,8 +121,9 @@ SHORT V1: <TITLE> [ID]: WROTE <BASENAME>, REPLACED '<rm_1>','<rm_2>',..., KEPT '
 SHORT V2: <TITLE> [ID]: WROTE <BASENAME>, REPLACED '<rm_1>','<rm_2>',...
 '''
 class Overwritten(Written, status=BackupStatus.Overwrite):
-    def __init__(self,book,*,wpath,removed,**kwargs):
-        super().__init__(book,wpath,**kwargs)
+    def __init__(self,task):
+        #super().__init__(book,wpath,**kwargs)
+        super().__init__(task)
         if wpath in self.existing: self.existing.remove(wpath)
         self.removed = set(p for p in removed if p != wpath)
         self.existing -= self.removed
