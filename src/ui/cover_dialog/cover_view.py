@@ -2,6 +2,7 @@ from qt.core import (pyqtSignal,QSize,Qt,QTreeView,QApplication,QGridLayout,QLab
                     QRadioButton,QHeaderView,QHBoxLayout,QVBoxLayout,QDialog,QBoxLayout,QSizePolicy,QPixmap,QIcon,QPainter)
 #from calibre_plugins.cover_backup.base import book_info,BackupStatus,BackupTask
 from calibre_plugins.cover_backup.ui.cover_dialog import BookCoverItem,BookCoverItemModel,CheckProxyModel
+from calibre_plugins.cover_backup.ui.cover_dialog.cover_model import BoldCheckItemDelegate
 from sys import argv
 from typing import override
 from dataclasses import dataclass,field
@@ -18,6 +19,7 @@ class CoverListView(QTreeView):
         #self.preview_widget = pw
         self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
         self.setRootIsDecorated(False)
+        self.setItemDelegate(BoldCheckItemDelegate())
     def enableUserCheck(self):
         self.doubleClicked.connect(self.toggleIndex)
     def __index_issue(self,index):

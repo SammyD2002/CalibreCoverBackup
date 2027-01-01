@@ -62,6 +62,20 @@ class NoCheckProxyModel(QIdentityProxyModel):
     def setData(self,index,value,role=Qt.ItemDataRole.UserRole+1):
         if role != Qt.ItemDataRole.CheckStateRole: super().setData(index,value,role)
 
+class BoldCheckItemDelegate(QStyledItemDelegate):
+    @override
+    def initStyleOption(self,option,index):
+        print(f'Styling index {index.row(),index.column()}')
+        super().initStyleOption(option,index)
+        cs = Qt.CheckState(index.data(Qt.ItemDataRole.CheckStateRole))
+        print('\tChecked State:',cs)
+        fnt = option.font
+        print('\tFont:',fnt)
+        if cs == Qt.CheckState.Checked:
+            print('\tChecked, making font bold...')
+            fnt.setBold(True)
+            option.font = fnt
+
 class CheckProxyModel(QIdentityProxyModel):
     '''
     This model proxies another model and stores changes to an items checkstate in a local dict until they are comitted.
@@ -81,7 +95,7 @@ class CheckProxyModel(QIdentityProxyModel):
     def data(self,index,role=Qt.ItemDataRole.DisplayRole):
         if self.sourceModel() is None or not index.isValid(): return
         #print(f'Getting data from index {index.row()},{index.column()} for role {role}, with {len(self.checks)} values in checks')
-        if role == Qt.ItemDataRole.CheckStateRole and index in self.changes: return self.changes[index]
+        if role == Qt.ItemDataRole.CheckStateRole and index in self.changes: return Qt.CheckState(self.changes[index])
         return super().data(index,role)
    
     @override
