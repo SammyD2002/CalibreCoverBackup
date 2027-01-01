@@ -67,12 +67,18 @@ SHORT: <TITLE> [ID]: KEPT '<ext_1>','<ext_2>',...
 class Skipped(ProcessedBase, status=BackupStatus.Skip):
     def __init__(self,book,**kwargs):
         super().__init__(book,False)
+        self.ext_match = kwargs.get('cc_match',None)
+        if self.ext_match is not None: self.existing.remove(self.ext_match)
     @ProcessedBase.long_header.getter
     def long_header(self):
-        return f"Skipped backup creation for {self.header}."
+        return f"Skipped {'' if self.ext_match is None else 'duplicate'} backup creation for {self.header}."
+    @ProcessedBase.prefix_lines.getter
+    def prefix_lines(self):
+        return super().prefix_lines + ([f'  Duplicate at {self.ext_match}'] if self.ext_match is not None else [])
     @override
     def summarize_brief(self):
-        return f"{self.header}: Kept '{'\',\''.join([path.basename(p) for p in self.existing])}'"
+        ext_str = ' ' if self.ext_match is None else f" Duplicate At '{path.basename(self.ext_match)}';"
+        return f"{self.header}:{ext_str} Kept '{'\',\''.join([path.basename(p) for p in self.existing])}'"
 
 '''
 Written Format
@@ -114,8 +120,8 @@ SHORT V1: <TITLE> [ID]: WROTE <BASENAME>, REPLACED '<rm_1>','<rm_2>',..., KEPT '
 SHORT V2: <TITLE> [ID]: WROTE <BASENAME>, REPLACED '<rm_1>','<rm_2>',...
 '''
 class Overwritten(Written, status=BackupStatus.Overwrite):
-    def __init__(self,book,*,wpath,removed):
-        super().__init__(book,wpath)
+    def __init__(self,book,*,wpath,removed,**kwargs):
+        super().__init__(book,wpath,**kwargs)
         if wpath in self.existing: self.existing.remove(wpath)
         self.removed = set(p for p in removed if p != wpath)
         self.existing -= self.removed
