@@ -8,7 +8,7 @@ class DemoPlugin(InterfaceActionBase):
     description = 'Creates and restores backups of book cover images.'
     supported_platforms = ['windows', 'osx', 'linux']  # Platforms this plugin will run on
     author = 'Samuel Fincher'  # The author of this plugin
-    version = (0, 1, 0)  # The version number of this plugin
+    version = (0, 3, 0)  # The version number of this plugin
     minimum_calibre_version = (0, 7, 53)
     actual_plugin = 'calibre_plugins.cover_backup.interface:CoverBackupPlugin'
 
